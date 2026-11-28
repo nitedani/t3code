@@ -357,7 +357,7 @@ env:
         { [ ! -f "$attr_path" ] || awk '$0 == "# carry-i18n:start" { skip = 1 } !skip; $0 == "# carry-i18n:end" { skip = 0 }' "$attr_path"; } &&
           printf '# carry-i18n:start\napps/*/src/i18n/translations/*.json merge=carry-i18n\n# carry-i18n:end\n'
       } > "$tmp" && mv -f "$tmp" "$attr_path" || return
-      # Git quotes each %-argument itself; the paths are quoted here, with % doubled for Git.
+      # Git quotes %P itself (and fills %O/%A/%B with its temp names); the paths are quoted here, with % doubled for Git.
       q() { local s=${1//\'/\'\\\'\'}; printf "'%s'" "${s//%/%%}"; }
       git config --local merge.carry-i18n.driver "$(q "$node") $(q "$driver") %O %A %B %P"
     }
