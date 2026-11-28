@@ -88,19 +88,20 @@ jobs:
 
           eval "$SHARED"
           # The nightly with the picks merged in PR order, each by its resolution if it has one; one that conflicts is left
-          # out. applied: the picks merged; resolved: the shas of those merged by a resolution.
+          # out. applied: the picks merged; resolved: <before>..<after> of the merge of each pick merged by its resolution.
           apply() {
-            local pr sha res
+            local pr sha res before
             applied=() resolved=()
             git checkout -qf --detach "v$V" && git clean -ffdxq -e node_modules || exit 1
             carry_merge_init || exit 1
             for pr in "$@"; do
               read -r sha res < <(jq -r --arg pr "$pr" '.[] | select(.pr | tostring == $pr) | "\(.sha) \(.res // "")"' <<<"$PICKS")
+              before=$(git rev-parse HEAD)
               if [ -n "$res" ] && ! resolves "$sha" "$res" HEAD; then
                 echo "::warning::#$pr: $res is not a resolution of $sha onto tonight's tree"; state "$pr" doesnt-apply
               elif git merge -q --no-edit -m "carry #$pr at $sha" "${res:-$sha}"; then
                 applied+=("$pr")
-                [ -z "$res" ] || resolved+=("$sha")
+                [ -z "$res" ] || resolved+=("$before..$(git rev-parse HEAD)")
               else git merge --abort; state "$pr" doesnt-apply
               fi
             done
@@ -146,10 +147,14 @@ jobs:
           }
           # A probe build (probe=1) keeps no archive.
           build() {
-            local tests sha
+            local tests r
             echo "::group::build: the nightly and ${applied[*]:-no pick}"
-            # The test files a resolved pick changes.
-            mapfile -t tests < <(for sha in "${resolved[@]}"; do git diff --name-only --diff-filter=d "v$V...$sha"; done | grep -E '\.test\.tsx?$' | sort -u)
+            # The test files a resolved pick's merge adds or changes, its resolution's own included, that are still there.
+            mapfile -t tests < <(
+              for r in "${resolved[@]}"; do
+                git -c core.quotepath=false diff --name-only --no-renames --diff-filter=d "$r"
+              done | grep -E '\.test\.tsx?$' | sort -u | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done
+            )
             # shellcheck disable=SC2086 # each filter is its own argument
             vp install $INSTALL_ARGS &&
               node scripts/update-release-package-versions.ts "$VC" &&
