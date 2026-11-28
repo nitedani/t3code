@@ -93,6 +93,7 @@ jobs:
             local pr sha res
             applied=() resolved=()
             git checkout -qf --detach "v$V" && git clean -ffdxq -e node_modules || exit 1
+            carry_merge_init || exit 1
             for pr in "$@"; do
               read -r sha res < <(jq -r --arg pr "$pr" '.[] | select(.pr | tostring == $pr) | "\(.sha) \(.res // "")"' <<<"$PICKS")
               if [ -n "$res" ] && ! resolves "$sha" "$res" HEAD; then

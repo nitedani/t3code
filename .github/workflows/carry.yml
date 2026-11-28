@@ -60,6 +60,307 @@ env:
       done < <(git rev-list --first-parent --parents "$res" "^$tip" "^$sha")
       [ -n "$lowest" ]
     }
+    # carry_merge_init: this repo's merges, merge-tree's too, join the translation catalogs by key with carry-json-driver.mjs,
+    # named in info/attributes, which a commit's .gitattributes can't override, and fail as a conflict on what doesn't join.
+    # The plan's check and the build's apply run it.
+    carry_merge_init() {
+      local common_dir attr_path node driver tmp
+      common_dir=$(git rev-parse --path-format=absolute --git-common-dir) &&
+        attr_path=$(git rev-parse --path-format=absolute --git-path info/attributes) &&
+        node=$(command -v node) || return
+      driver=$common_dir/carry-json-driver.mjs
+      tmp=$(mktemp "$driver.XXXXXX") || return
+      cat > "$tmp" <<'__CARRY_JSON_DRIVER__' && chmod 755 "$tmp" && mv -f "$tmp" "$driver" || return
+    #!/usr/bin/env node
+    // Strict fail-closed 3-way JSON object merge driver for apps/*/src/i18n/translations/*.json.
+    import fs from 'node:fs'
+    import { fileURLToPath } from 'node:url'
+
+    const CATALOG_PATH = /^apps\/[A-Za-z0-9_-]+\/src\/i18n\/translations\/(?!\.\.?\.json$)[A-Za-z0-9._-]+\.json$/
+    const MAX_DEPTH = 128
+    const MISSING = Symbol('missing')
+
+    /** Canonical decimal string for lossless JSON number equality (exact BigInt exponent, -0 === 0, 1e2 === 100). */
+    function canonicalNumber(raw) {
+      let s = raw
+      let neg = false
+      if (s[0] === '-') {
+        neg = true
+        s = s.slice(1)
+      }
+      const eIdx = s.search(/[eE]/)
+      let exp = 0n
+      if (eIdx >= 0) {
+        exp = BigInt(s.slice(eIdx + 1))
+        s = s.slice(0, eIdx)
+      }
+      const dot = s.indexOf('.')
+      let digits = dot >= 0 ? s.slice(0, dot) + s.slice(dot + 1) : s
+      if (dot >= 0) exp -= BigInt(s.length - dot - 1)
+      digits = digits.replace(/^0+/, '')
+      if (!digits) return '0'
+      digits = digits.replace(/0+$/, (z) => {
+        exp += BigInt(z.length)
+        return ''
+      })
+      return `${neg ? '-' : ''}${digits}e${exp.toString()}`
+    }
+
+    /** Strict RFC 8259 parser producing Map objects (safe for __proto__), rejecting duplicate keys and excessive nesting. */
+    function parseStrictJson(text) {
+      let i = 0
+      const n = text.length
+      const skipWs = () => {
+        while (i < n && (text[i] === ' ' || text[i] === '\t' || text[i] === '\n' || text[i] === '\r')) i++
+      }
+      const fail = (msg) => {
+        throw new Error(`${msg} at offset ${i}`)
+      }
+      const parseString = () => {
+        if (text[i] !== '"') fail('expected string')
+        const start = i
+        i++
+        while (i < n) {
+          const c = text.charCodeAt(i)
+          if (c === 0x22) {
+            i++
+            return JSON.parse(text.slice(start, i))
+          }
+          if (c < 0x20) fail('unescaped control character in string')
+          if (c === 0x5c) {
+            i++
+            if (i >= n) fail('unterminated escape')
+            const esc = text[i]
+            if (esc === 'u') {
+              if (!/^[0-9a-fA-F]{4}/.test(text.slice(i + 1, i + 5))) fail('invalid unicode escape')
+              i += 5
+            } else if ('"\\/bfnrt'.includes(esc)) {
+              i++
+            } else {
+              fail('invalid escape sequence')
+            }
+          } else {
+            i++
+          }
+        }
+        fail('unterminated string')
+      }
+      const parseNumber = () => {
+        const re = /-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/y
+        re.lastIndex = i
+        const m = re.exec(text)
+        if (!m) fail('invalid number')
+        i += m[0].length
+        return { t: 'num', raw: m[0], canon: canonicalNumber(m[0]) }
+      }
+      const parseValue = (depth) => {
+        if (depth > MAX_DEPTH) fail(`nesting depth exceeds ${MAX_DEPTH}`)
+        skipWs()
+        if (i >= n) fail('unexpected end of input')
+        const ch = text[i]
+        if (ch === '{') {
+          i++
+          const map = new Map()
+          skipWs()
+          if (text[i] === '}') {
+            i++
+            return { t: 'obj', v: map }
+          }
+          for (;;) {
+            skipWs()
+            const key = parseString()
+            if (map.has(key)) fail(`duplicate key ${JSON.stringify(key)}`)
+            skipWs()
+            if (text[i] !== ':') fail('expected colon')
+            i++
+            map.set(key, parseValue(depth + 1))
+            skipWs()
+            if (text[i] === '}') {
+              i++
+              return { t: 'obj', v: map }
+            }
+            if (text[i] !== ',') fail('expected comma or }')
+            i++
+          }
+        }
+        if (ch === '[') {
+          i++
+          const arr = []
+          skipWs()
+          if (text[i] === ']') {
+            i++
+            return { t: 'arr', v: arr }
+          }
+          for (;;) {
+            arr.push(parseValue(depth + 1))
+            skipWs()
+            if (text[i] === ']') {
+              i++
+              return { t: 'arr', v: arr }
+            }
+            if (text[i] !== ',') fail('expected comma or ]')
+            i++
+          }
+        }
+        if (ch === '"') return { t: 'str', v: parseString() }
+        if (ch === '-' || (ch >= '0' && ch <= '9')) return parseNumber()
+        if (text.startsWith('true', i)) {
+          i += 4
+          return { t: 'bool', v: true }
+        }
+        if (text.startsWith('false', i)) {
+          i += 5
+          return { t: 'bool', v: false }
+        }
+        if (text.startsWith('null', i)) {
+          i += 4
+          return { t: 'null' }
+        }
+        fail(`unexpected token ${JSON.stringify(ch)}`)
+      }
+      const root = parseValue(0)
+      skipWs()
+      if (i !== n) fail('trailing tokens')
+      if (root.t !== 'obj') fail('root must be a JSON object')
+      return root.v
+    }
+
+    function jsonEqual(a, b) {
+      if (a.t !== b.t) return false
+      if (a.t === 'null') return true
+      if (a.t === 'str' || a.t === 'bool') return a.v === b.v
+      if (a.t === 'num') return a.canon === b.canon
+      if (a.t === 'arr') return a.v.length === b.v.length && a.v.every((x, idx) => jsonEqual(x, b.v[idx]))
+      if (a.v.size !== b.v.size) return false
+      for (const [k, v] of a.v) {
+        if (!b.v.has(k) || !jsonEqual(v, b.v.get(k))) return false
+      }
+      return true
+    }
+
+    function formatJson(node, indent = 0) {
+      if (node.t === 'null') return 'null'
+      if (node.t === 'bool') return node.v ? 'true' : 'false'
+      if (node.t === 'str') return JSON.stringify(node.v)
+      if (node.t === 'num') return node.raw
+      const pad = '  '.repeat(indent)
+      const child = '  '.repeat(indent + 1)
+      if (node.t === 'arr') {
+        if (!node.v.length) return '[]'
+        return `[\n${node.v.map((x) => `${child}${formatJson(x, indent + 1)}`).join(',\n')}\n${pad}]`
+      }
+      if (!node.v.size) return '{}'
+      const lines = []
+      for (const [k, v] of node.v) lines.push(`${child}${JSON.stringify(k)}: ${formatJson(v, indent + 1)}`)
+      return `{\n${lines.join(',\n')}\n${pad}}`
+    }
+
+    export function mergeJson3Way(baseText, oursText, theirsText) {
+      let base, ours, theirs
+      try {
+        base = parseStrictJson(baseText)
+        ours = parseStrictJson(oursText)
+        theirs = parseStrictJson(theirsText)
+      } catch (e) {
+        return { ok: false, reason: `invalid catalog JSON: ${e.message}` }
+      }
+      const out = new Map()
+      const orderedKeys = new Set([...ours.keys(), ...theirs.keys(), ...base.keys()])
+      for (const k of orderedKeys) {
+        const b = base.has(k) ? base.get(k) : MISSING
+        const o = ours.has(k) ? ours.get(k) : MISSING
+        const t = theirs.has(k) ? theirs.get(k) : MISSING
+        if (o === MISSING && t === MISSING) continue
+        if (b === MISSING) {
+          if (o !== MISSING && t === MISSING) { out.set(k, o); continue }
+          if (t !== MISSING && o === MISSING) { out.set(k, t); continue }
+          if (jsonEqual(o, t)) { out.set(k, o); continue }
+          return { ok: false, reason: `add/add conflict on key ${JSON.stringify(k)}` }
+        }
+        if (o === MISSING) {
+          if (jsonEqual(t, b)) continue
+          return { ok: false, reason: `delete/modify conflict on key ${JSON.stringify(k)}` }
+        }
+        if (t === MISSING) {
+          if (jsonEqual(o, b)) continue
+          return { ok: false, reason: `modify/delete conflict on key ${JSON.stringify(k)}` }
+        }
+        if (jsonEqual(o, t)) { out.set(k, o); continue }
+        if (jsonEqual(o, b)) { out.set(k, t); continue }
+        if (jsonEqual(t, b)) { out.set(k, o); continue }
+        return { ok: false, reason: `value conflict on key ${JSON.stringify(k)}` }
+      }
+      return { ok: true, text: `${formatJson({ t: 'obj', v: out })}\n` }
+    }
+
+    function decodeUtf8Strict(buf) {
+      return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buf)
+    }
+
+    function writeConflictMarkers(oursPath, oursBuf, theirsBuf) {
+      const nl = (b) => (b.length && b[b.length - 1] === 0x0a ? b : Buffer.concat([b, Buffer.from('\n')]))
+      fs.writeFileSync(
+        oursPath,
+        Buffer.concat([Buffer.from('<<<<<<< ours\n'), nl(oursBuf), Buffer.from('=======\n'), nl(theirsBuf), Buffer.from('>>>>>>> theirs\n')]),
+      )
+    }
+
+    function isMain() {
+      if (!process.argv[1]) return false
+      try {
+        return fs.realpathSync(fileURLToPath(import.meta.url)) === fs.realpathSync(process.argv[1])
+      } catch {
+        return false
+      }
+    }
+
+    if (isMain()) {
+      if (process.argv.length !== 6) {
+        process.stderr.write('carry-json-driver: expected 4 arguments (%O %A %B %P)\n')
+        process.exit(1)
+      }
+      const [, , basePath, oursPath, theirsPath, relPath] = process.argv
+      let baseBuf, oursBuf, theirsBuf
+      try {
+        baseBuf = fs.readFileSync(basePath)
+        oursBuf = fs.readFileSync(oursPath)
+        theirsBuf = fs.readFileSync(theirsPath)
+      } catch (e) {
+        process.stderr.write(`carry-json-driver: ${e.message}\n`)
+        process.exit(1)
+      }
+      if (!relPath || !CATALOG_PATH.test(relPath)) {
+        writeConflictMarkers(oursPath, oursBuf, theirsBuf)
+        process.stderr.write(`carry-json-driver: path outside catalog scope: ${relPath}\n`)
+        process.exit(1)
+      }
+      let res
+      try {
+        res = mergeJson3Way(decodeUtf8Strict(baseBuf), decodeUtf8Strict(oursBuf), decodeUtf8Strict(theirsBuf))
+      } catch (e) {
+        writeConflictMarkers(oursPath, oursBuf, theirsBuf)
+        process.stderr.write(`carry-json-driver: ${e.message}\n`)
+        process.exit(1)
+      }
+      if (!res.ok) {
+        writeConflictMarkers(oursPath, oursBuf, theirsBuf)
+        process.stderr.write(`carry-json-driver: ${res.reason}\n`)
+        process.exit(1)
+      }
+      fs.writeFileSync(oursPath, res.text, 'utf8')
+      process.exit(0)
+    }
+    __CARRY_JSON_DRIVER__
+      # The block goes last, since the last line that matches a path sets its attribute.
+      mkdir -p "${attr_path%/*}" && tmp=$(mktemp "$attr_path.XXXXXX") || return
+      {
+        { [ ! -f "$attr_path" ] || awk '$0 == "# carry-i18n:start" { skip = 1 } !skip; $0 == "# carry-i18n:end" { skip = 0 }' "$attr_path"; } &&
+          printf '# carry-i18n:start\napps/*/src/i18n/translations/*.json merge=carry-i18n\n# carry-i18n:end\n'
+      } > "$tmp" && mv -f "$tmp" "$attr_path" || return
+      # Git quotes each %-argument itself; the paths are quoted here, with % doubled for Git.
+      q() { local s=${1//\'/\'\\\'\'}; printf "'%s'" "${s//%/%%}"; }
+      git config --local merge.carry-i18n.driver "$(q "$node") $(q "$driver") %O %A %B %P"
+    }
 
 jobs:
   plan:
@@ -122,7 +423,7 @@ jobs:
             local request pr sha res tip tree rc ok=0 GIT_DIR=$RUNNER_TEMP/check-$1
             export GIT_DIR
             request=$(jq -c --arg key "$1" '.[] | select(.key == $key)' requests.json)
-            git init -q --bare && git remote add origin "https://github.com/$UPSTREAM.git" &&
+            git init -q --bare && carry_merge_init && git remote add origin "https://github.com/$UPSTREAM.git" &&
               git fetch -q --filter=blob:none --no-tags origin "+refs/tags/v$version:refs/tags/v$version" &&
               tip=$(git rev-parse "v$version^{commit}") || exit 1
             while read -r pr sha res; do
@@ -138,7 +439,8 @@ jobs:
                   echo "::warning::#$pr: $res is not a resolution of $sha onto tonight's tree"; ok=1; continue
                 fi
               fi
-              rc=0 && tree=$(git merge-tree --write-tree --no-messages "$tip" "${res:-$sha}") || rc=$?
+              # From the repo, where the merge driver's temporary files go.
+              rc=0 && tree=$(git -C "$GIT_DIR" merge-tree --write-tree --no-messages "$tip" "${res:-$sha}") || rc=$?
               case $rc in
                 0) tip=$(git -c user.name=carry -c user.email=carry@users.noreply.github.com commit-tree -p "$tip" -p "${res:-$sha}" -m "carry #$pr" "$tree") || exit 1 ;;
                 1) echo "::warning::#$pr: ${res:-$sha} conflicts with the nightly or an earlier pick"; ok=1 ;;
