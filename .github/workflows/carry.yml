@@ -265,12 +265,11 @@ env:
         return { ok: false, reason: `invalid catalog JSON: ${e.message}` }
       }
       const out = new Map()
-      const orderedKeys = new Set([...ours.keys(), ...theirs.keys(), ...base.keys()])
+      const orderedKeys = new Set([...ours.keys(), ...theirs.keys()])
       for (const k of orderedKeys) {
         const b = base.has(k) ? base.get(k) : MISSING
         const o = ours.has(k) ? ours.get(k) : MISSING
         const t = theirs.has(k) ? theirs.get(k) : MISSING
-        if (o === MISSING && t === MISSING) continue
         if (b === MISSING) {
           if (o !== MISSING && t === MISSING) { out.set(k, o); continue }
           if (t !== MISSING && o === MISSING) { out.set(k, t); continue }
@@ -296,6 +295,8 @@ env:
     function decodeUtf8Strict(buf) {
       return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buf)
     }
+
+    const safeDiag = (s) => String(s).replace(/[\r\n]/g, (c) => (c === '\r' ? '\\r' : '\\n')).replaceAll('##[', '#\\#[')
 
     function writeConflictMarkers(oursPath, oursBuf, theirsBuf) {
       const nl = (b) => (b.length && b[b.length - 1] === 0x0a ? b : Buffer.concat([b, Buffer.from('\n')]))
@@ -326,27 +327,22 @@ env:
         oursBuf = fs.readFileSync(oursPath)
         theirsBuf = fs.readFileSync(theirsPath)
       } catch (e) {
-        process.stderr.write(`carry-json-driver: ${e.message}\n`)
+        process.stderr.write(`carry-json-driver: ${safeDiag(e.message)}\n`)
         process.exit(1)
       }
-      if (!relPath || !CATALOG_PATH.test(relPath)) {
+      const failConflict = (reason) => {
         writeConflictMarkers(oursPath, oursBuf, theirsBuf)
-        process.stderr.write(`carry-json-driver: path outside catalog scope: ${relPath}\n`)
+        process.stderr.write(`carry-json-driver: ${safeDiag(reason)}\n`)
         process.exit(1)
       }
+      if (!relPath || !CATALOG_PATH.test(relPath)) failConflict(`path outside catalog scope: ${relPath}`)
       let res
       try {
         res = mergeJson3Way(decodeUtf8Strict(baseBuf), decodeUtf8Strict(oursBuf), decodeUtf8Strict(theirsBuf))
       } catch (e) {
-        writeConflictMarkers(oursPath, oursBuf, theirsBuf)
-        process.stderr.write(`carry-json-driver: ${e.message}\n`)
-        process.exit(1)
+        failConflict(e.message)
       }
-      if (!res.ok) {
-        writeConflictMarkers(oursPath, oursBuf, theirsBuf)
-        process.stderr.write(`carry-json-driver: ${res.reason}\n`)
-        process.exit(1)
-      }
+      if (!res.ok) failConflict(res.reason)
       fs.writeFileSync(oursPath, res.text, 'utf8')
       process.exit(0)
     }
