@@ -60,9 +60,7 @@ env:
       done < <(git rev-list --first-parent --parents "$res" "^$tip" "^$sha")
       [ -n "$lowest" ]
     }
-    # carry_merge_init: this repo's merges, merge-tree's too, join the translation catalogs by key with carry-json-driver.mjs,
-    # named in info/attributes, which a commit's .gitattributes can't override, and fail as a conflict on what doesn't join.
-    # The plan's check and the build's apply run it.
+    # info/attributes takes precedence over a pick's .gitattributes.
     carry_merge_init() {
       local common_dir attr_path node driver tmp
       common_dir=$(git rev-parse --path-format=absolute --git-common-dir) &&
@@ -70,7 +68,7 @@ env:
         node=$(command -v node) || return
       driver=$common_dir/carry-json-driver.mjs
       tmp=$(mktemp "$driver.XXXXXX") || return
-      cat > "$tmp" <<'__CARRY_JSON_DRIVER__' && chmod 755 "$tmp" && mv -f "$tmp" "$driver" || return
+      cat > "$tmp" <<'__CARRY_JSON_DRIVER__' && mv -f "$tmp" "$driver" || return
     #!/usr/bin/env node
     // Strict fail-closed 3-way JSON object merge driver for apps/*/src/i18n/translations/*.json.
     import fs from 'node:fs'
