@@ -108,14 +108,7 @@ function shell(overrides: Partial<OrchestrationV2ThreadShell> = {}): Orchestrati
   };
 }
 
-const cleanupFixture = (
-  storageCleanup: StorageCleanupSettings = {
-    ...DEFAULT_SERVER_SETTINGS.storageCleanup,
-    worktreeAfterDays: 8,
-    worktreeOnDelete: true,
-  },
-  sqlOverride?: SqlClient.SqlClient,
-) =>
+const cleanupFixture = (storageCleanup: StorageCleanupSettings) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const config = yield* ServerConfig.ServerConfig;
@@ -244,45 +237,40 @@ const cleanupFixture = (
       Effect.provideService(PullRequestSyncReactor.PullRequestSyncReactor, {
         requestSync: (key) => Effect.sync(() => void requestedPullRequests.push(key.number)),
       } as PullRequestSyncReactor.PullRequestSyncReactor["Service"]),
-      Effect.provideService(
-        SqlClient.SqlClient,
-        sqlOverride ??
-          (((strings: TemplateStringsArray) =>
-            Effect.sync(() =>
-              strings.join("").includes("retained_checkpoint_threads")
-                ? []
-                : openSessionCwd !== null &&
-                    strings.join("").includes("projection_provider_sessions")
-                  ? [
-                      {
-                        payload_json: JSON.stringify({
-                          id: "session-1",
-                          driver: "codex",
-                          providerInstanceId: "codex",
-                          status: "ready",
-                          cwd: openSessionCwd,
-                          model: null,
-                          capabilities: CodexProviderCapabilitiesV2,
-                          createdAt: "2026-06-01T12:00:00.000Z",
-                          updatedAt: "2026-06-01T12:00:00.000Z",
-                          lastError: null,
-                        }),
-                      },
-                    ]
-                  : strings.join("").includes("deleted_at IS NOT NULL")
-                    ? deletedThreads.map((thread) => ({
-                        payload_json: JSON.stringify(thread),
-                        workspaceRoot: repo,
-                      }))
-                    : strings.join("").includes('AS "worktreePath"')
-                      ? [...threads.flatMap((thread) => thread.worktreePath ?? []), worktree].map(
-                          (worktreePath) => ({ worktreePath }),
-                        )
-                      : strings.join("").includes("scheduled_tasks")
-                        ? scheduledThreadIds.map((threadId) => ({ threadId }))
-                        : [],
-            )) as unknown as SqlClient.SqlClient),
-      ),
+      Effect.provideService(SqlClient.SqlClient, ((strings: TemplateStringsArray) =>
+        Effect.sync(() =>
+          strings.join("").includes("retained_checkpoint_threads")
+            ? []
+            : openSessionCwd !== null && strings.join("").includes("projection_provider_sessions")
+              ? [
+                  {
+                    payload_json: JSON.stringify({
+                      id: "session-1",
+                      driver: "codex",
+                      providerInstanceId: "codex",
+                      status: "ready",
+                      cwd: openSessionCwd,
+                      model: null,
+                      capabilities: CodexProviderCapabilitiesV2,
+                      createdAt: "2026-06-01T12:00:00.000Z",
+                      updatedAt: "2026-06-01T12:00:00.000Z",
+                      lastError: null,
+                    }),
+                  },
+                ]
+              : strings.join("").includes("deleted_at IS NOT NULL")
+                ? deletedThreads.map((thread) => ({
+                    payload_json: JSON.stringify(thread),
+                    workspaceRoot: repo,
+                  }))
+                : strings.join("").includes('AS "worktreePath"')
+                  ? [...threads.flatMap((thread) => thread.worktreePath ?? []), worktree].map(
+                      (worktreePath) => ({ worktreePath }),
+                    )
+                  : strings.join("").includes("scheduled_tasks")
+                    ? scheduledThreadIds.map((threadId) => ({ threadId }))
+                    : [],
+        )) as unknown as SqlClient.SqlClient),
       Effect.provideService(GitManager.GitManager, {
         invalidateStatus: () => Effect.void,
         branchPullRequest: () => Effect.succeed(null),

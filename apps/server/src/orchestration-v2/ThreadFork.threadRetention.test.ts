@@ -41,12 +41,7 @@ import { storageCleanupThreadIdle } from "../storageCleanup.ts";
 import { makeThreadRetention } from "../threadRetention.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
-const forkCases = (
-  [
-    ["codex", "interrupted"],
-    ["claudeAgent", "failed"],
-  ] as const
-).map(([driverName, status]) => {
+const forkCases = (["codex", "claudeAgent"] as const).map((driverName) => {
   const driver = ProviderDriverKind.make(driverName);
   const instanceId = ProviderInstanceId.make(driver);
   const modelSelection = { instanceId, model: "test-model" };
@@ -66,7 +61,7 @@ const forkCases = (
     { runEffectWorker: false },
   );
 
-  return { driver, status, instanceId, modelSelection, adapter, layer };
+  return { driver, instanceId, modelSelection, adapter, layer };
 });
 
 /** A completed, checkpointed run on a native provider thread: what `latest_stable` forks from. */

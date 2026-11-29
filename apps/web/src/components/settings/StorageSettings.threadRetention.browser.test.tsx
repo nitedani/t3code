@@ -88,13 +88,7 @@ vi.mock(import("./settingsLayout"), async (original) => ({
     <div>
       <h3>{title}</h3>
       {description}
-      {status && (
-        <div
-          data-testid={`${title === "Delete old browser artifacts" ? "artifact" : "logs"}-retention-status`}
-        >
-          {status}
-        </div>
-      )}
+      {status}
       {control}
       {children}
     </div>
