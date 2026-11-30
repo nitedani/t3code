@@ -444,7 +444,7 @@ it.effect(
           ProviderAdapterRegistry.layerSingle(adapter),
           { databaseLayer: database, runEffectWorker: false },
         ),
-        ProjectionStore.layer.pipe(Layer.provide(database)),
+        ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest), Layer.provide(database)),
         Layer.mock(Settings.ServerSettingsService)({
           getSettings: Effect.succeed({
             ...DEFAULT_SERVER_SETTINGS,
