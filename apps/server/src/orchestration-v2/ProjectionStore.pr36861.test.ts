@@ -21,6 +21,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
+import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -402,7 +403,12 @@ it.effect("streamed projection updates write only the pages whose contents chang
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const directory = yield* fs.makeTempDirectoryScoped({ prefix: "t3-projection-pages-" });
-    const persistence = SqlitePersistence.layerFromPath(path.join(directory, "state.sqlite"));
+    const filename = path.join(directory, "state.sqlite");
+    // The persistence layer's checkpoint worker runs a checkpoint once the WAL holds 1000 frames,
+    // which a fresh database's migrations reach, and `wal_checkpoint(TRUNCATE)` beside it is busy.
+    // So the database is migrated first and measured on a connection without that worker.
+    yield* Layer.build(SqlitePersistence.layerFromPath(filename)).pipe(Effect.scoped);
+    const persistence = NodeSqliteClient.layer({ filename });
     const pages = yield* Effect.gen(function* () {
       const store = yield* ProjectionStore.ProjectionStoreV2;
       const sql = yield* SqlClient.SqlClient;
