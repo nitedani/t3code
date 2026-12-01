@@ -16913,6 +16913,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             }),
           );
         });
+        // The cascade also takes subagents, which no one reads before a delete; side chats are the family.
+        const sideChatIds: Array<ThreadId> = [];
+        for (const threadId of cascadeIds) {
+          if ((yield* findThread(threadId))?.lineage.sideChat === true) sideChatIds.push(threadId);
+        }
         yield* refuseIfChanged(command, [command.threadId, ...sideChatIds]);
         // Checked under the thread lock: a message sent since the client looked keeps the thread.
         if (command.onlyIfUnused === true) {
@@ -16952,7 +16957,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.unarchive": {
         if (command.type === "thread.archive" && command.ifUnchanged !== undefined) {
           const unarchivedSideChatIds: Array<ThreadId> = [];
-          for (const threadId of sideChatIds) {
+          for (const threadId of cascadeIds) {
             if ((yield* findThread(threadId))?.archivedAt === null)
               unarchivedSideChatIds.push(threadId);
           }
