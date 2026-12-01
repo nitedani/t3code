@@ -139,6 +139,7 @@ const cleanupFixture = (storageCleanup: StorageCleanupSettings) =>
     let onLiveCheck: Effect.Effect<void> = Effect.void;
     let scheduledThreadIds: string[] = [];
     let terminalListener: ((event: TerminalMetadataStreamEvent) => Effect.Effect<void>) | undefined;
+    let terminals: TerminalSummary[] = [];
     let events: Stream.Stream<OrchestrationV2DomainEvent> = Stream.empty;
     const dispatched: OrchestrationV2ServerCommand[] = [];
     let changedThreadIds: ThreadId[] = [];
@@ -277,6 +278,7 @@ const cleanupFixture = (storageCleanup: StorageCleanupSettings) =>
         branchPullRequest: () => Effect.succeed(null),
       } as unknown as GitManager.GitManager["Service"]),
       Effect.provideService(TerminalManager.TerminalManager, {
+        listMetadata: Effect.sync(() => terminals),
         subscribeMetadata: (
           listener: (event: TerminalMetadataStreamEvent) => Effect.Effect<void>,
         ) =>
@@ -298,8 +300,11 @@ const cleanupFixture = (storageCleanup: StorageCleanupSettings) =>
     return {
       service: Context.get(context, StorageCleanup.StorageCleanup),
       repo,
-      setTerminals: (terminals: TerminalSummary[]) =>
-        terminalListener?.({ type: "snapshot", terminals }) ?? Effect.void,
+      setTerminals: (next: TerminalSummary[]) =>
+        Effect.suspend(() => {
+          terminals = next;
+          return terminalListener?.({ type: "snapshot", terminals: next }) ?? Effect.void;
+        }),
       fs,
       worktree,
       config,
