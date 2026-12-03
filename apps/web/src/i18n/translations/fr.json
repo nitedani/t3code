@@ -22356,5 +22356,12 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "c1aee5151d49d5ee": "Fils clos et archivés",
+  "51a50d1bf91f5be2": "Archiver les fils clos",
+  "0cce099bae8b6aaf": "Archiver un fil clos après ce nombre de jours sans modification. Le désarchiver le fait revenir.",
+  "5a4ae65bbd557712": "Supprimer les fils archivés",
+  "2c1eb8cf1fbfcfac": "Supprimer un fil après ce nombre de jours dans les archives, y compris ceux que vous avez archivés vous-même. Action irréversible.",
+  "b657a75c8f5eb168": "archiver automatiquement fils clos supprimer fils archivés anciens nettoyage rétention jours",
+  "e6daa9a3ac89fd57": "Mettez à jour les environnements sélectionnés pour nettoyer les fils clos et archivés, ou choisissez une machine qui le prend en charge."
 }

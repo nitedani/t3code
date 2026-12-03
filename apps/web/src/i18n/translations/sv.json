@@ -22111,5 +22111,12 @@
         "v": "v"
       }
     }
-  ]
+  ],
+  "c1aee5151d49d5ee": "Klara och arkiverade trådar",
+  "51a50d1bf91f5be2": "Arkivera klara trådar",
+  "0cce099bae8b6aaf": "Arkivera en klar tråd efter så här många dagar utan ändringar. Avarkivera den för att få tillbaka den.",
+  "5a4ae65bbd557712": "Ta bort arkiverade trådar",
+  "2c1eb8cf1fbfcfac": "Ta bort en tråd efter så här många dagar i arkivet, även trådar du själv har arkiverat. Det går inte att ångra.",
+  "b657a75c8f5eb168": "automatiskt arkivera klara trådar ta bort arkiverade trådar gamla rensning lagring dagar",
+  "e6daa9a3ac89fd57": "Uppdatera de valda miljöerna för att rensa klara och arkiverade trådar, eller välj en dator som stöder det."
 }
