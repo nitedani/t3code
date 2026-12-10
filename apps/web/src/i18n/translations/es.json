@@ -23217,5 +23217,12 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % usado entre ", ["accounts"], " cuentas"],
   "39b83a62239554fc": "Restablecer la dirección de las barras de límites de uso al valor predeterminado",
   "1d28859f957f9a4b": "Usado",
-  "4817dcff4ca87b3a": ["Debería haberse usado un ", ["elapsed"], "% a estas alturas"]
+  "4817dcff4ca87b3a": ["Debería haberse usado un ", ["elapsed"], "% a estas alturas"],
+  "c1aee5151d49d5ee": "Hilos resueltos y archivados",
+  "51a50d1bf91f5be2": "Archivar hilos resueltos",
+  "0cce099bae8b6aaf": "Archiva un hilo resuelto tras este número de días sin cambios. Desarchivarlo lo recupera.",
+  "5a4ae65bbd557712": "Eliminar hilos archivados",
+  "2c1eb8cf1fbfcfac": "Elimina un hilo tras este número de días en el archivo, incluidos los que archivaste tú. No se puede deshacer.",
+  "b657a75c8f5eb168": "archivar automáticamente hilos resueltos eliminar hilos archivados antiguos limpieza retención días",
+  "e6daa9a3ac89fd57": "Actualiza los entornos seleccionados para limpiar los hilos resueltos y archivados, o elige una máquina que lo admita."
 }

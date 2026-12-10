@@ -23288,5 +23288,12 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % verbraucht über ", ["accounts"], " Konten"],
   "39b83a62239554fc": "Richtung der Nutzungslimit-Balken auf Standard zurücksetzen",
   "1d28859f957f9a4b": "Verbraucht",
-  "4817dcff4ca87b3a": [["elapsed"], " % sollten jetzt verbraucht sein"]
+  "4817dcff4ca87b3a": [["elapsed"], " % sollten jetzt verbraucht sein"],
+  "c1aee5151d49d5ee": "Erledigte und archivierte Threads",
+  "51a50d1bf91f5be2": "Erledigte Threads archivieren",
+  "0cce099bae8b6aaf": "Einen erledigten Thread nach so vielen Tagen ohne Änderungen archivieren. „Aus dem Archiv holen“ bringt ihn zurück.",
+  "5a4ae65bbd557712": "Archivierte Threads löschen",
+  "2c1eb8cf1fbfcfac": "Einen Thread nach so vielen Tagen im Archiv löschen, auch Threads, die du selbst archiviert hast. Das lässt sich nicht rückgängig machen.",
+  "b657a75c8f5eb168": "automatisch archivieren erledigte Threads löschen archivierte Threads alt Bereinigung Aufbewahrung Tage",
+  "e6daa9a3ac89fd57": "Aktualisiere die ausgewählten Umgebungen, um erledigte und archivierte Threads zu bereinigen, oder wähle einen Rechner, der das unterstützt."
 }

@@ -23225,5 +23225,12 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], "% usado em ", ["accounts"], " contas"],
   "39b83a62239554fc": "Redefinir a direção das barras de limite de uso para o padrão",
   "1d28859f957f9a4b": "Usado",
-  "4817dcff4ca87b3a": [["elapsed"], "% usado até agora"]
+  "4817dcff4ca87b3a": [["elapsed"], "% usado até agora"],
+  "c1aee5151d49d5ee": "Threads concluídas e arquivadas",
+  "51a50d1bf91f5be2": "Arquivar threads concluídas",
+  "0cce099bae8b6aaf": "Arquiva uma thread concluída depois de tantos dias sem alterações. Desarquivar a traz de volta.",
+  "5a4ae65bbd557712": "Excluir threads arquivadas",
+  "2c1eb8cf1fbfcfac": "Exclui uma thread depois de tantos dias no arquivo, incluindo as que você mesmo arquivou. Não é possível desfazer.",
+  "b657a75c8f5eb168": "arquivar automaticamente threads concluídas excluir threads arquivadas antigas limpeza retenção dias",
+  "e6daa9a3ac89fd57": "Atualize os ambientes selecionados para limpar threads concluídas e arquivadas ou escolha uma máquina que suporte isso."
 }

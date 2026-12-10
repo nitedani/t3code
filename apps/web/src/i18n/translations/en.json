@@ -22917,5 +22917,12 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], "% used across ", ["accounts"], " accounts"],
   "39b83a62239554fc": "Reset usage limit bar direction to default",
   "1d28859f957f9a4b": "Used",
-  "4817dcff4ca87b3a": [["elapsed"], "% used by now"]
+  "4817dcff4ca87b3a": [["elapsed"], "% used by now"],
+  "c1aee5151d49d5ee": "Settled and archived threads",
+  "51a50d1bf91f5be2": "Archive settled threads",
+  "0cce099bae8b6aaf": "Archive a settled thread after this many days without changes. Unarchiving brings it back.",
+  "5a4ae65bbd557712": "Delete archived threads",
+  "2c1eb8cf1fbfcfac": "Delete a thread after this many days in the archive, including threads you archived yourself. This can't be undone.",
+  "b657a75c8f5eb168": "automatic archive settled threads delete archived threads old cleanup retention days",
+  "e6daa9a3ac89fd57": "Update the selected environments to clean up settled and archived threads, or choose a machine that supports it."
 }

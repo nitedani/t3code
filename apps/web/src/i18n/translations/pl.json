@@ -24852,5 +24852,12 @@
   "ca834f7ebabb9f37": [["label"], ": wykorzystano ", ["used"], "% na ", ["accounts"], " kontach"],
   "39b83a62239554fc": "Zresetuj kierunek pasków limitów użycia do domyślnego",
   "1d28859f957f9a4b": "Wykorzystano",
-  "4817dcff4ca87b3a": ["Do tej pory wykorzystano ", ["elapsed"], "%"]
+  "4817dcff4ca87b3a": ["Do tej pory wykorzystano ", ["elapsed"], "%"],
+  "c1aee5151d49d5ee": "Dokończone i zarchiwizowane wątki",
+  "51a50d1bf91f5be2": "Archiwizuj dokończone wątki",
+  "0cce099bae8b6aaf": "Archiwizuj dokończony wątek po tylu dniach bez zmian. Przywrócenie z archiwum przywraca go z powrotem.",
+  "5a4ae65bbd557712": "Usuwaj zarchiwizowane wątki",
+  "2c1eb8cf1fbfcfac": "Usuwaj wątek po tylu dniach w archiwum, także wątki zarchiwizowane przez Ciebie. Tego działania nie można cofnąć.",
+  "b657a75c8f5eb168": "automatyczne archiwizowanie dokończone wątki usuwanie zarchiwizowane wątki stare czyszczenie przechowywanie dni",
+  "e6daa9a3ac89fd57": "Zaktualizuj wybrane środowiska, aby czyścić dokończone i zarchiwizowane wątki, albo wybierz komputer, który to obsługuje."
 }
