@@ -18,6 +18,7 @@ import {
   type TerminalSummary,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type * as Digest from "effect/crypto/Digest";
 import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
@@ -281,6 +282,9 @@ const cleanupFixture = (storageCleanup: StorageCleanupSettings) =>
       Effect.provideService(PendingSettleScripts.PendingSettleScripts, {
         has: () => false,
         track: () => (effect) => effect,
+        unstarted: [],
+        enqueue: () => Effect.void,
+        settle: () => Effect.void,
       }),
       Effect.provideService(ServerActivation, Deferred.await(activated)),
       Effect.provideService(TaskFolders.TaskFolders, {
@@ -348,6 +352,7 @@ const runCleanupTest = <A, E>(
     | ServerConfig.ServerConfig
     | GitVcsDriver.GitVcsDriver
     | Path.Path
+    | ChildProcessSpawner.ChildProcessSpawner
     | Scope.Scope
   >,
 ) => effect.pipe(Effect.provide(cleanupTestLayer));
