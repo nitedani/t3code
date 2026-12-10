@@ -28,6 +28,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import type * as Path from "effect/Path";
+import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";
@@ -361,6 +362,7 @@ const runCleanupTest = <A, E>(
     | ServerConfig.ServerConfig
     | GitVcsDriver.GitVcsDriver
     | Path.Path
+    | ChildProcessSpawner.ChildProcessSpawner
     | Scope.Scope
   >,
 ) => effect.pipe(Effect.provide(cleanupTestLayer));
