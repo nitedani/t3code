@@ -17649,7 +17649,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             }),
           );
         });
-        yield* refuseIfChanged(command, [command.threadId, ...sideChatIds]);
+        // The delete cascades to subagents too; the caller read the thread and its side chats.
+        if (command.ifUnchanged !== undefined) {
+          const sideChatIds = yield* liveSideChatIds(command.threadId);
+          yield* refuseIfChanged(command, [command.threadId, ...sideChatIds]);
+        }
         // Checked under the thread lock: a message sent since the client looked keeps the thread.
         if (command.onlyIfUnused === true) {
           const usage = yield* projectionStore
@@ -17694,7 +17698,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.unarchive": {
         if (command.type === "thread.archive" && command.ifUnchanged !== undefined) {
           const unarchivedSideChatIds: Array<ThreadId> = [];
-          for (const threadId of sideChatIds) {
+          for (const threadId of cascadeIds) {
             if ((yield* findThread(threadId))?.archivedAt === null)
               unarchivedSideChatIds.push(threadId);
           }
