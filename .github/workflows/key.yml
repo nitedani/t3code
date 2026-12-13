@@ -146,6 +146,20 @@ jobs:
               (cd "$d" && vp test run "${pkg_files[@]}") || return
             done
           }
+          # The type check of the server and web packages and what they depend on: their own `typecheck` tasks while
+          # the nightly has them, else what replaced them, release.yml's `vp run check` (type errors in Oxlint's
+          # type-aware pass, with the Effect diagnostics), limited to those packages' folders as check:changed limits it.
+          typecheck() {
+            local dirs
+            if node -e 'process.exit(require("./package.json").scripts?.typecheck ? 0 : 1)'; then
+              vp run --filter 't3...' --filter '@t3tools/web...' typecheck
+              return
+            fi
+            dirs=$(vp pm ls --filter 't3...' --filter '@t3tools/web...' --depth -1 --json |
+              jq -r --arg root "$PWD/" '.[].path | ltrimstr($root)') && [ -n "$dirs" ] || return 1
+            # shellcheck disable=SC2086 # each folder is its own argument
+            vp exec effect-tsgo vp check --no-fmt --no-error-on-unmatched-pattern $dirs
+          }
           # A probe build (probe=1) keeps no archive.
           build() {
             local tests r
@@ -159,7 +173,7 @@ jobs:
             # shellcheck disable=SC2086 # each filter is its own argument
             vp install $INSTALL_ARGS &&
               node scripts/update-release-package-versions.ts "$VC" &&
-              vp run --filter 't3...' --filter '@t3tools/web...' typecheck &&
+              typecheck &&
               run_tests "${tests[@]}" &&
               vp run build:desktop:bundle &&
               node scripts/apply-web-brand-assets.ts nightly apps/server/dist/client &&
