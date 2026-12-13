@@ -20,6 +20,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as ServerConfig from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProviderProcesses from "./providerProcesses.ts";
+import { readUnballoonedTotalMemory } from "./balloonMemory.ts";
 import { windowsKillJob } from "./windowsJob.ts";
 
 const AGENT_SLICE = "app-t3code-agents.slice";
@@ -259,7 +260,7 @@ export const make = Effect.gen(function* () {
       const memoryLimitsLock = yield* Semaphore.make(1);
       const applyMemoryLimits = memoryLimitsLock.withPermits(1)(
         Effect.gen(function* () {
-          const total = NodeOS.totalmem();
+          const total = yield* readUnballoonedTotalMemory(fileSystem, NodeOS.totalmem());
           const hasSwap = yield* readHasSwap;
           if (total === appliedTotal && hasSwap === appliedHasSwap) return;
           const limits = agentSliceMemoryLimits(total, hasSwap);
@@ -284,7 +285,10 @@ export const make = Effect.gen(function* () {
       yield* setProperties(AGENTS_PARENT_SLICE, AGENTS_PARENT_PROPERTIES);
       yield* Effect.logInfo("Agent scopes are on", {
         slice: AGENT_SLICE,
-        ...agentSliceMemoryLimits(NodeOS.totalmem(), yield* readHasSwap),
+        ...agentSliceMemoryLimits(
+          yield* readUnballoonedTotalMemory(fileSystem, NodeOS.totalmem()),
+          yield* readHasSwap,
+        ),
         oomPolicy: supportsOomPolicy,
       });
       return {
