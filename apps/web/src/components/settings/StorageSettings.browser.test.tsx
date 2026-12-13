@@ -1,7 +1,7 @@
 import { act, render, type Screen } from "../../../test/render";
 import { RegistryProvider } from "@effect/atom-react";
 import { DEFAULT_SERVER_SETTINGS, type StorageCleanupReport } from "@t3tools/contracts";
-import { type ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -39,6 +39,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
 vi.mock(import("./SettingsScopeContext"), async (original) => ({
   ...(await original()),
   useSettingsScope: (() => {
+    useContext(ScopeRender);
     const environments = state.targets.map(({ environmentId, settings }) => ({
       environmentId,
       label: environmentId,
@@ -48,6 +49,7 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
           capabilities: {
             storageCleanup: true,
             storageCleanupRun: true,
+            threadRetention: true,
             settledWorktreeCleanup: true,
           },
         },
@@ -65,7 +67,8 @@ vi.mock(import("./SettingsScopeContext"), async (original) => ({
 }));
 vi.mock(import("./useScopedSettings"), async (original) => ({
   ...(await original()),
-  useScopedSettings: (() => state.settings) as never,
+  useScopedSettings: ((selector?: (settings: typeof state.settings) => unknown) =>
+    selector ? selector(state.settings) : state.settings) as never,
   useScopedSettingsMixed: () => false,
   useScopedSettingsWriteAllowed: () => true,
   useUpdateScopedSettings: () => state.update,
@@ -113,6 +116,8 @@ function setup() {
       worktreeUnchanged: false,
       browserArtifactsAfterDays: null,
       logsAfterDays: null,
+      settledThreadsAfterDays: null,
+      archivedThreadsAfterDays: null,
     },
     projectSettingsOverrides: {},
   };
@@ -125,9 +130,13 @@ function setup() {
   state.update.mockReset();
 }
 
+// Each render is a new scope value, as a settings change is in the app, so scope readers re-render.
+const ScopeRender = createContext({});
 const panel = () => (
   <RegistryProvider>
-    <StorageCleanupSections />
+    <ScopeRender.Provider value={{}}>
+      <StorageCleanupSections />
+    </ScopeRender.Provider>
   </RegistryProvider>
 );
 

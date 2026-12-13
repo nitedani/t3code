@@ -23511,5 +23511,12 @@
   "f706aecb14cff5d5": ["Eingabe: ", ["tokens"], ", ", ["cached"], " im Cache"],
   "4dfea773d58f15a8": ["Eingabe: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Ausgabe: ", ["tokens"]],
-  "eaf3beb8101eccd9": "Nichts ausgewählt"
+  "eaf3beb8101eccd9": "Nichts ausgewählt",
+  "c1aee5151d49d5ee": "Erledigte und archivierte Threads",
+  "51a50d1bf91f5be2": "Erledigte Threads archivieren",
+  "0cce099bae8b6aaf": "Einen erledigten Thread nach so vielen Tagen ohne Änderungen archivieren. „Aus dem Archiv holen“ bringt ihn zurück.",
+  "5a4ae65bbd557712": "Archivierte Threads löschen",
+  "2c1eb8cf1fbfcfac": "Einen Thread nach so vielen Tagen im Archiv löschen, auch Threads, die du selbst archiviert hast. Das lässt sich nicht rückgängig machen.",
+  "b657a75c8f5eb168": "automatisch archivieren erledigte Threads löschen archivierte Threads alt Bereinigung Aufbewahrung Tage",
+  "e6daa9a3ac89fd57": "Aktualisiere die ausgewählten Umgebungen, um erledigte und archivierte Threads zu bereinigen, oder wähle einen Rechner, der das unterstützt."
 }
