@@ -41,7 +41,7 @@ jobs:
     permissions: {}
     env:
       SHARED: ${{ inputs.shared }}
-      INSTALL_ARGS: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+      INSTALL_ARGS: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts... --filter=@t3tools/oxlint-plugin-t3code...
       T3CODE_TELEMETRY_CHANNEL: dev
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
