@@ -494,6 +494,7 @@
   "apps/web/src/components/settings/ScheduledTasksSettings.browser.test.tsx",
   "apps/web/src/components/settings/SettingsSidebarNav.composition.browser.test.tsx",
   "apps/web/src/components/settings/StorageSettings.browser.test.tsx",
+  "apps/web/src/components/settings/StorageSettings.threadRetention.browser.test.tsx",
   "apps/web/src/components/settings/TelemetryExportSettings.browser.test.tsx",
   "apps/web/src/components/settings/ThemeImportDialog.browser.test.tsx",
   "apps/web/src/components/settings/TypographySettings.browser.test.tsx",

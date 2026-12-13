@@ -445,16 +445,11 @@ it.effect(
           { databaseLayer: database, runEffectWorker: false },
         ),
         ProjectionStore.layer.pipe(Layer.provide(NodeCrypto.layerDigest), Layer.provide(database)),
-        Layer.mock(Settings.ServerSettingsService)({
-          getSettings: Effect.succeed({
-            ...DEFAULT_SERVER_SETTINGS,
-            storageCleanup: {
-              ...DEFAULT_SERVER_SETTINGS.storageCleanup,
-              settledThreadsAfterDays: 30,
-            },
-          }),
-        }),
-        Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({
+        Settings.layerTest({ storageCleanup: { settledThreadsAfterDays: 30 } }),
+        // Pull request sync reads the forge over the network; this delegation opens none.
+        Layer.succeed(PullRequestSyncReactor.PullRequestSyncReactor, {
+          start: () => Effect.void,
+          drain: Effect.void,
           requestSync: () => Effect.void,
         }),
       );
