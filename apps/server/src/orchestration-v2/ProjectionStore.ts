@@ -132,6 +132,7 @@ import {
   JAVASCRIPT_TRIM_WHITESPACE,
 } from "./deferredCommandMessage.ts";
 import { readableSearchText } from "./messageSearchIndex.ts";
+import { projectionTables, projectionUpsertWrites } from "./projectionUpsert.ts";
 import {
   isFoldableTurnItemCandidate,
   isFoldableWorkItem,
@@ -3308,76 +3309,31 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             case "subagent.updated": {
               const payloadJson = yield* encodeSubagentPayload(event.payload);
               const payload = parseEncodedPayload(payloadJson);
-              writes.push(sql`
-              INSERT INTO orchestration_v2_projection_subagents (
-                subagent_id,
-                thread_id,
-                run_id,
-                parent_node_id,
-                provider,
-                driver,
-                provider_instance_id,
-                provider_thread_id,
-                child_thread_id,
-                origin,
-                status,
-                started_at,
-                completed_at,
-                updated_at,
-                completion_delivery_state,
-                payload_json
-              )
-              VALUES (
-                ${event.payload.id},
-                ${event.payload.threadId},
-                ${event.payload.runId},
-                ${event.payload.parentNodeId},
-                ${event.payload.providerInstanceId},
-                ${event.payload.driver},
-                ${event.payload.providerInstanceId},
-                ${event.payload.providerThreadId},
-                ${event.payload.childThreadId},
-                ${event.payload.origin},
-                ${event.payload.status},
-                ${nullableStringField(payload, "startedAt")},
-                ${nullableStringField(payload, "completedAt")},
-                ${stringField(payload, "updatedAt")},
-                ${event.payload.completionDelivery?.state ?? null},
-                ${payloadJson}
-              )
-              ON CONFLICT(subagent_id)
-              DO UPDATE SET
-                thread_id = excluded.thread_id,
-                run_id = excluded.run_id,
-                parent_node_id = excluded.parent_node_id,
-                provider = excluded.provider,
-                driver = excluded.driver,
-                provider_instance_id = excluded.provider_instance_id,
-                provider_thread_id = excluded.provider_thread_id,
-                child_thread_id = excluded.child_thread_id,
-                origin = excluded.origin,
-                status = excluded.status,
-                started_at = excluded.started_at,
-                completed_at = excluded.completed_at,
-                updated_at = excluded.updated_at,
-                completion_delivery_state = COALESCE(
-                  excluded.completion_delivery_state,
-                  orchestration_v2_projection_subagents.completion_delivery_state
+              writes.push(
+                ...projectionUpsertWrites(
+                  sql,
+                  projectionTables.subagents,
+                  {
+                    subagent_id: event.payload.id,
+                    thread_id: event.payload.threadId,
+                    run_id: event.payload.runId,
+                    parent_node_id: event.payload.parentNodeId,
+                    provider: event.payload.providerInstanceId,
+                    driver: event.payload.driver,
+                    provider_instance_id: event.payload.providerInstanceId,
+                    provider_thread_id: event.payload.providerThreadId,
+                    child_thread_id: event.payload.childThreadId,
+                    origin: event.payload.origin,
+                    status: event.payload.status,
+                    started_at: nullableStringField(payload, "startedAt"),
+                    completed_at: nullableStringField(payload, "completedAt"),
+                    updated_at: stringField(payload, "updatedAt"),
+                    completion_delivery_state: event.payload.completionDelivery?.state ?? null,
+                    payload_json: payloadJson,
+                  },
+                  canRepeatPayload(payloadJson),
                 ),
-                payload_json = CASE
-                  WHEN json_type(excluded.payload_json, '$.completionDelivery') IS NULL
-                    AND json_type(orchestration_v2_projection_subagents.payload_json, '$.completionDelivery') IS NOT NULL
-                  THEN json_set(
-                    excluded.payload_json,
-                    '$.completionDelivery',
-                    json_extract(
-                      orchestration_v2_projection_subagents.payload_json,
-                      '$.completionDelivery'
-                    )
-                  )
-                  ELSE excluded.payload_json
-                END
-            `);
+              );
               break;
             }
             case "provider-session.attached":
@@ -3459,49 +3415,27 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 ),
               );
               const payload = parseEncodedPayload(payloadJson);
-              writes.push(sql`
-              INSERT INTO orchestration_v2_projection_provider_threads (
-                provider_thread_id,
-                thread_id,
-                owner_node_id,
-                provider,
-                driver,
-                provider_instance_id,
-                provider_session_id,
-                status,
-                first_run_ordinal,
-                last_run_ordinal,
-                updated_at,
-                payload_json
-              )
-              VALUES (
-                ${event.payload.id},
-                ${event.payload.appThreadId},
-                ${event.payload.ownerNodeId},
-                ${event.payload.providerInstanceId},
-                ${event.payload.driver},
-                ${event.payload.providerInstanceId},
-                ${event.payload.providerSessionId},
-                ${event.payload.status},
-                ${event.payload.firstRunOrdinal},
-                ${event.payload.lastRunOrdinal},
-                ${stringField(payload, "updatedAt")},
-                ${payloadJson}
-              )
-              ON CONFLICT(provider_thread_id)
-              DO UPDATE SET
-                thread_id = excluded.thread_id,
-                owner_node_id = excluded.owner_node_id,
-                provider = excluded.provider,
-                driver = excluded.driver,
-                provider_instance_id = excluded.provider_instance_id,
-                provider_session_id = excluded.provider_session_id,
-                status = excluded.status,
-                first_run_ordinal = excluded.first_run_ordinal,
-                last_run_ordinal = excluded.last_run_ordinal,
-                updated_at = excluded.updated_at,
-                payload_json = excluded.payload_json
-            `);
+              writes.push(
+                ...projectionUpsertWrites(
+                  sql,
+                  projectionTables.providerThreads,
+                  {
+                    provider_thread_id: event.payload.id,
+                    thread_id: event.payload.appThreadId,
+                    owner_node_id: event.payload.ownerNodeId,
+                    provider: event.payload.providerInstanceId,
+                    driver: event.payload.driver,
+                    provider_instance_id: event.payload.providerInstanceId,
+                    provider_session_id: event.payload.providerSessionId,
+                    status: event.payload.status,
+                    first_run_ordinal: event.payload.firstRunOrdinal,
+                    last_run_ordinal: event.payload.lastRunOrdinal,
+                    updated_at: stringField(payload, "updatedAt"),
+                    payload_json: payloadJson,
+                  },
+                  canRepeatPayload(payloadJson),
+                ),
+              );
               if (
                 event.payload.appThreadId !== null &&
                 !isQueuedProviderThreadPlaceholder(event.payload)
@@ -3559,43 +3493,25 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                     );
               const payloadJson = encoded ?? (yield* encodeProviderTurnPayload(providerTurn));
               const payload = parseEncodedPayload(payloadJson);
-              writes.push(sql`
-              INSERT INTO orchestration_v2_projection_provider_turns (
-                provider_turn_id,
-                thread_id,
-                provider_thread_id,
-                node_id,
-                run_attempt_id,
-                ordinal,
-                status,
-                started_at,
-                completed_at,
-                payload_json
-              )
-              VALUES (
-                ${event.payload.id},
-                ${event.threadId},
-                ${providerTurn.providerThreadId},
-                ${providerTurn.nodeId},
-                ${providerTurn.runAttemptId},
-                ${providerTurn.ordinal},
-                ${providerTurn.status},
-                ${nullableStringField(payload, "startedAt")},
-                ${nullableStringField(payload, "completedAt")},
-                ${encoded === undefined ? payloadJson : insertedPayload}
-              )
-              ON CONFLICT(provider_turn_id)
-              DO UPDATE SET
-                thread_id = excluded.thread_id,
-                provider_thread_id = excluded.provider_thread_id,
-                node_id = excluded.node_id,
-                run_attempt_id = excluded.run_attempt_id,
-                ordinal = excluded.ordinal,
-                status = excluded.status,
-                started_at = excluded.started_at,
-                completed_at = excluded.completed_at,
-                payload_json = excluded.payload_json
-            `);
+              writes.push(
+                ...projectionUpsertWrites(
+                  sql,
+                  projectionTables.providerTurns,
+                  {
+                    provider_turn_id: event.payload.id,
+                    thread_id: event.threadId,
+                    provider_thread_id: providerTurn.providerThreadId,
+                    node_id: providerTurn.nodeId,
+                    run_attempt_id: providerTurn.runAttemptId,
+                    ordinal: providerTurn.ordinal,
+                    status: providerTurn.status,
+                    started_at: nullableStringField(payload, "startedAt"),
+                    completed_at: nullableStringField(payload, "completedAt"),
+                    payload_json: encoded === undefined ? payloadJson : insertedPayload,
+                  },
+                  canRepeatPayload(encoded === undefined ? payloadJson : insertedPayload),
+                ),
+              );
               break;
             }
             case "runtime-request.updated": {
