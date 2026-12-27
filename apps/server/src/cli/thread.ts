@@ -24,9 +24,11 @@ import {
   type OrchestratorMcpThreadTimelineItem,
 } from "@t3tools/contracts/orchestratorMcp";
 import { ProjectTrackedFolders } from "@t3tools/contracts/project";
+import type { AuthMcpClientAccess } from "@t3tools/contracts/auth";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Console from "effect/Console";
 import * as Context from "effect/Context";
+import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -69,6 +71,7 @@ const TERMINAL_RUN_STATUSES = new Set<OrchestratorMcpThreadRun["status"]>([
 const READ_PAGE_LIMIT = 100;
 const READ_ITEM_MAX_CHARS = 20_000;
 const TITLE_MAX_CHARS = 80;
+const CLI_SESSION_TTL = Duration.minutes(10);
 
 export class ThreadServerNotRunningError extends Schema.TaggedError<ThreadServerNotRunningError>()(
   "ThreadServerNotRunningError",
@@ -284,6 +287,11 @@ export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function*
     readonly clientLabel?: string;
   },
   run: (tools: ThreadTools) => Effect.Effect<A, E, R>,
+  sessionOptions: {
+    readonly access: AuthMcpClientAccess;
+    /** A `--wait` has no upper bound, so it keeps the default MCP session lifetime. */
+    readonly waits: boolean;
+  } = { access: "full-access", waits: true },
 ) {
   const logLevel = yield* GlobalFlag.LogLevel;
   const config = yield* resolveCliAuthConfig(flags, logLevel, { quietLogs: flags.json });
@@ -304,9 +312,11 @@ export const withThreadTools = Effect.fn("cli.thread.withThreadTools")(function*
         label: flags.clientLabel ?? "t3 thread cli",
         // The CLI runs as the machine's owner. New threads still start at
         // the project's default mode, never at this ceiling by default.
-        access: "full-access",
+        access: sessionOptions.access,
         peerLink: false,
         client: { deviceType: "bot" },
+        // Release does not run when the CLI is killed; expiry bounds what it leaves behind.
+        ...(sessionOptions.waits ? {} : { ttl: CLI_SESSION_TTL }),
       }),
       (session) =>
         environmentAuth.revokeSession(session.sessionId).pipe(Effect.ignore({ log: true })),
@@ -1167,6 +1177,7 @@ const threadListCommand = Command.make("list", {
           yield* Console.log(`${thread.threadId}  ${status.padEnd(11)}  ${thread.title}`);
         }
       }),
+      { access: "read-only", waits: false },
     ).pipe(reportThreadErrors),
   ),
 );
@@ -1251,6 +1262,7 @@ const threadStartCommand = Command.make("start", {
           }
           yield* flags.json ? printJson(launched) : Console.log(launched.threadId);
         }),
+        { access: "full-access", waits: flags.wait },
       );
     }).pipe(reportThreadErrors),
   ),
@@ -1420,6 +1432,7 @@ const threadSendCommand = Command.make("send", {
             ? printJson(sent)
             : Console.log(sent.delivery === "queued" ? "Queued." : "Sent.");
         }),
+        { access: "full-access", waits: flags.wait },
       );
     }).pipe(reportThreadErrors),
   ),
@@ -1491,6 +1504,7 @@ const threadShowCommand = Command.make("show", {
             yield* Console.log(`\n[${entry.role}]\n${entry.text}`);
           }
         }),
+        { access: "read-only", waits: false },
       );
     }).pipe(reportThreadErrors),
   ),
