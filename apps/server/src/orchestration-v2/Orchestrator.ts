@@ -19997,7 +19997,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             }),
           );
         });
-        yield* refuseIfChanged(command, [command.threadId, ...sideChatIds]);
+        // The cascade also takes nested subagents, which no read of the family covers.
+        if (command.ifUnchanged !== undefined)
+          yield* refuseIfChanged(command, [
+            command.threadId,
+            ...(yield* liveSideChatIds(command.threadId)),
+          ]);
         // Checked under the thread lock: a message sent since the client looked keeps the thread.
         if (command.onlyIfUnused === true) {
           const [runs, messages] = yield* Effect.all([
@@ -20045,7 +20050,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       case "thread.unarchive": {
         if (command.type === "thread.archive" && command.ifUnchanged !== undefined) {
           const unarchivedSideChatIds: Array<ThreadId> = [];
-          for (const threadId of sideChatIds) {
+          for (const threadId of cascadeIds) {
             if ((yield* findThread(threadId))?.archivedAt === null)
               unarchivedSideChatIds.push(threadId);
           }
